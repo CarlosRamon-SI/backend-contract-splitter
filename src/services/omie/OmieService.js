@@ -31,26 +31,30 @@ class OmieService {
   /**
    * Cria múltiplas contas a pagar em lote
    * @param {Array} listaContas - Array de contas a pagar
+   * @param {Object} opcoes - { dryRun: boolean }
    * @returns {Promise}
    */
-  async criarContasPorLote(listaContas) {
-    try {
-      const lote = {
-        lote: Date.now().toString(),
-        conta_pagar_cadastro: listaContas.map(dados => this.montarContaPagar(dados))
-      };
-      
-      const resultado = await this.client.IncluirContaPagarPorLote(lote);
+  async criarContasPorLote(listaContas, { dryRun = false } = {}) {
+    const loteId = Date.now().toString();
+    const contasFormatadas = listaContas.map(dados => this.montarContaPagar(dados));
+    const lote = { lote: loteId, conta_pagar_cadastro: contasFormatadas };
+
+    if (dryRun) {
       return {
         sucesso: true,
-        dados: resultado
+        dry_run: true,
+        lote_id: loteId,
+        total: contasFormatadas.length,
+        contas_formatadas: contasFormatadas
       };
+    }
+
+    try {
+      const resultado = await this.client.IncluirContaPagarPorLote(lote);
+      return { sucesso: true, dados: resultado };
     } catch (erro) {
       console.error('Erro ao criar contas em lote no Omie:', erro);
-      return {
-        sucesso: false,
-        erro: erro.message || erro
-      };
+      return { sucesso: false, erro: erro.message || erro };
     }
   }
 

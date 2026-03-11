@@ -44,13 +44,14 @@ exports.enviarLoteOmie = async (req, res) => {
   try {
     const { custo_mensal_id } = req.params;
     const { data_vencimento } = req.body;
+    const dryRun = req.query.dry_run === 'true';
 
     if (!data_vencimento) {
       res.status(400).json({ erro: 'Data de vencimento é obrigatória' });
       return;
     }
-    
-    const resultado = await rateioService.enviarLoteParaOmie(custo_mensal_id, data_vencimento);
+
+    const resultado = await rateioService.enviarLoteParaOmie(custo_mensal_id, data_vencimento, { dryRun });
     res.json(resultado);
   } catch (erro) {
     res.status(400).json({ erro: erro.message });

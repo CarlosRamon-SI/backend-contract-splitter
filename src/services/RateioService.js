@@ -261,8 +261,11 @@ class RateioService {
 
   /**
    * Envia rateios para o Omie como contas a pagar (EM LOTE)
+   * @param {string|number} custoMensalId
+   * @param {string} dataVencimento
+   * @param {Object} opcoes - { dryRun: boolean }
    */
-  async enviarLoteParaOmie(custoMensalId, dataVencimento) {
+  async enviarLoteParaOmie(custoMensalId, dataVencimento, { dryRun = false } = {}) {
     return new Promise((resolve, reject) => {
       // Buscar custo mensal
       CustoMensal.buscarPorId(custoMensalId, async (err, custo) => {
@@ -283,10 +286,6 @@ class RateioService {
             return reject(new Error("Nenhum rateio encontrado"));
           }
 
-          console.log(
-            `Preparando ${rateios.length} contas a pagar para envio em lote...`
-          );
-
           // Preparar array de contas para envio em lote
           const contasAPagar = rateios.map((rateio) => ({
             codigo_lancamento_integracao: `RATEIO_${custoMensalId}_${rateio.contrato_id}`,
@@ -303,10 +302,29 @@ class RateioService {
           }));
 
           try {
-            // Enviar TODAS as contas em um único lote
+            // Enviar TODAS as contas em um único lote (ou simular)
             const resultado = await this.omieService.criarContasPorLote(
-              contasAPagar
+              contasAPagar,
+              { dryRun }
             );
+
+            // Retorno do dry-run
+            if (resultado.dry_run) {
+              return resolve({
+                dry_run: true,
+                regiao: custo.regiao,
+                total: rateios.length,
+                mensagem: `Simulação de ${rateios.length} conta(s). Nenhum dado foi enviado ao Omie.`,
+                contas_formatadas: resultado.contas_formatadas,
+                rateios: rateios.map((r, i) => ({
+                  contrato_id: r.contrato_id,
+                  nome_cliente: r.nome_cliente,
+                  valor_rateado: r.valor_rateado,
+                  percentual: r.percentual,
+                  conta_omie: resultado.contas_formatadas[i],
+                })),
+              });
+            }
 
             if (resultado.sucesso) {
               // A API do Omie retorna um array com o status de cada conta

@@ -33,14 +33,42 @@ exports.criarContaPagar = async (req, res) => {
 exports.criarContasPorLote = async (req, res) => {
   try {
     const { contas } = req.body;
+    const dryRun = req.query.dry_run === 'true';
 
     if (!contas || !Array.isArray(contas) || contas.length === 0) {
       res.status(400).json({ erro: 'É necessário enviar um array de contas' });
       return;
     }
 
-    const resultado = await omieService.criarContasPorLote(contas);
-    
+    // Validar campos obrigatórios em cada conta
+    const invalidas = contas
+      .map((c, i) => {
+        const erros = [];
+        if (!c.valor_documento && !c.valor) erros.push('valor_documento obrigatório');
+        if (!c.data_vencimento) erros.push('data_vencimento obrigatório');
+        if (erros.length) return { linha: i + 1, erros };
+        return null;
+      })
+      .filter(Boolean);
+
+    if (invalidas.length > 0) {
+      res.status(400).json({ erro: 'Contas com campos inválidos', detalhes: invalidas });
+      return;
+    }
+
+    const resultado = await omieService.criarContasPorLote(contas, { dryRun });
+
+    if (resultado.dry_run) {
+      res.status(200).json({
+        dry_run: true,
+        mensagem: `Simulação de ${resultado.total} conta(s). Nenhum dado foi enviado ao Omie.`,
+        lote_id: resultado.lote_id,
+        total: resultado.total,
+        contas_formatadas: resultado.contas_formatadas
+      });
+      return;
+    }
+
     if (resultado.sucesso) {
       res.status(201).json({
         mensagem: 'Contas criadas no Omie com sucesso',
