@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Environment variables (contain credentials)
+.env
+.env.local
+.env.*.local
+
+# SQLite databases
+*.db
+
+# Logs
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
